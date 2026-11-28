@@ -171,16 +171,43 @@ table.xtab td.num{text-align:right;padding-left:12px!important}table.xtab tr.xt 
 .xmix span{display:flex;align-items:center;gap:8px}
 .xmix i{display:inline-block;height:8px;border-radius:4px;max-width:60%}
 .bonusrow{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-top:1px solid var(--line2)}
+
+/* budget table: stacked cards on tablets and phones */
+.budtab td.c-name .in{min-width:170px}
+.budtab td.c-split .shr{display:block;margin-top:3px;font-size:12px}
+@media (max-width:1500px){
+  .budtab{min-width:0!important;width:100%}
+  .budtab thead{display:none}
+  .budtab,.budtab tbody{display:block;width:100%}
+  .budtab tr:not(.grp){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 12px;padding:14px 14px 16px;border-bottom:1px solid var(--line)}
+  .budtab tr:not(.grp)>td{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:0;border:0;text-align:left;min-width:0;white-space:normal}
+  .budtab tr:not(.grp)>td::before{content:attr(data-l);font-size:12px;color:var(--muted);font-weight:600}
+  .budtab td.c-name{grid-column:1/3}
+  .budtab td.c-cat{grid-column:3/5;flex-direction:row!important;flex-wrap:wrap;align-items:flex-end!important}
+  .budtab td.c-cat::before{flex-basis:100%}
+  .budtab td.c-cat select{flex:1;width:auto!important}
+  .budtab td .in,.budtab td select{width:100%!important;min-width:0!important;max-width:none!important}
+  .budtab td.c-split .row{justify-content:flex-start}
+  .budtab td.c-split .in{width:70px!important}
+  .budtab tr.grp{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg)}
+  .budtab tr.grp>*{display:block;border:0!important;background:transparent!important;padding:0}
+  .budtab tr.grp>th{flex:1}
+}
+@media (max-width:640px){
+  .budtab tr:not(.grp){grid-template-columns:repeat(2,minmax(0,1fr))}
+  .budtab td.c-name,.budtab td.c-cat{grid-column:1/-1}
+}
 </style>
 </head>
 <body>
 <div id="app"><div class="nojs" id="nojs"><b>The planner isn't running.</b>You're probably seeing a preview (for example in the OneDrive app or the iPhone Files app), which doesn't run apps. Open this file in a web browser instead – Microsoft Edge or Google Chrome on a computer works best. See the Help guide for phone tips.</div></div>
 <noscript>Please open this file in Microsoft Edge or Google Chrome with JavaScript enabled.</noscript>
 <script>/* App version and change history – bump RP_VERSION with every release */
-var RP_VERSION = '1.12.2';
+var RP_VERSION = '1.12.3';
 var RP_WEB_URL = 'https://dalejnewman.github.io/retirement-planner/'; /* set when the planner is hosted, e.g. https://name.github.io/retirement-planner/ */
 var RP_RELEASED = '2026-11-22';
 var RP_CHANGES = [
+  ['1.12.3', '2026-11-29', ['Budget: on tablets and phones each expense shows as its own card, so the names are readable', 'Shared expenses show each person\'s share of the full bill under the split']],
   ['1.12.2', '2026-11-25', ['Tap a year: "How the spending was paid for" now shows super and the full amount taken out of cash savings (interest is shown in the cash table instead)']],
   ['1.12.1', '2026-11-25', ['Savings & Super: tick a cash account as bonus interest (e.g. Goal Saver) – in years money is taken out, the month(s) of withdrawals earn only the base rate']],
   ['1.12.0', '2026-11-25', ['Forecast: the Year by year table now uses the full width of the screen', 'Tapping a year now starts with "How the spending was paid for" – how much came from income, from super and from cash savings, with the share of each']],
@@ -1497,17 +1524,18 @@ if (typeof module !== 'undefined') module.exports = RP_HELP;
       rows += '<tr class="grp"><th colspan="6">' + esc(c) + '</th><td class="num" style="border-top:1px solid var(--line);background:#fff;font-weight:600">' + money(tot) + '</td><td style="border-top:1px solid var(--line);background:#fff" class="num"><button class="btn link" data-act="addExp" data-id="' + esc(c) + '">+ Add</button></td></tr>';
       list.forEach(function (e) {
         var b = 'expenses:' + e.id + ':';
-        rows += '<tr><td>' + inp(b + 'name', 'text', '', { label: 'Expense name' }) + '</td><td>' + sel(b + 'owner', [['dale', pname('dale')], ['sue', pname('sue')], ['shared', 'Shared']], 'w110', { label: 'Owner' }) + '</td>' +
-          '<td class="nw">' + (e.owner === 'shared' ? splitInp(b + 'splitPct') : '') + '</td>' +
-          '<td class="num"><input class="in num w90" data-per="52" data-id="' + e.id + '" value="' + esc(((+e.yearly || 0) / 52).toFixed(2)) + '" aria-label="Weekly" inputmode="decimal"></td>' +
-          '<td class="num"><input class="in num w90" data-per="12" data-id="' + e.id + '" value="' + esc(((+e.yearly || 0) / 12).toFixed(2)) + '" aria-label="Monthly" inputmode="decimal"></td>' +
-          '<td class="num">' + inp(b + 'yearly', 'money', 'w110', { label: 'Yearly' }) + '</td>' +
-          '<td class="num">' + inp(b + 'retire', 'optmoney', 'w110', { label: 'In retirement per year', ph: 'same' }) + '</td>' +
-          '<td class="num nw">' + sel(b + 'cat', cats.map(function (x) { return [x, x]; }), 'w140', { label: 'Category' }) + ' ' + delBtn('delExp', e.id, 'Delete expense') + '</td></tr>';
+        var dp = e.splitPct == null || e.splitPct === '' ? 50 : +e.splitPct, yr = +e.yearly || 0;
+        rows += '<tr><td class="c-name" data-l="Expense">' + inp(b + 'name', 'text', '', { label: 'Expense name' }) + '</td><td data-l="Owner">' + sel(b + 'owner', [['dale', pname('dale')], ['sue', pname('sue')], ['shared', 'Shared']], 'w110', { label: 'Owner' }) + '</td>' +
+          '<td class="nw c-split" data-l="Split">' + (e.owner === 'shared' ? splitInp(b + 'splitPct') + '<span class="hint shr">' + esc(pname('dale')) + ' ' + money(yr * dp / 100) + ' · ' + esc(pname('sue')) + ' ' + money(yr * (100 - dp) / 100) + ' /yr</span>' : '<span class="hint">Not shared</span>') + '</td>' +
+          '<td class="num" data-l="Weekly"><input class="in num w90" data-per="52" data-id="' + e.id + '" value="' + esc((yr / 52).toFixed(2)) + '" aria-label="Weekly" inputmode="decimal"></td>' +
+          '<td class="num" data-l="Monthly"><input class="in num w90" data-per="12" data-id="' + e.id + '" value="' + esc((yr / 12).toFixed(2)) + '" aria-label="Monthly" inputmode="decimal"></td>' +
+          '<td class="num" data-l="Yearly' + (e.owner === 'shared' ? ' (full bill)' : '') + '">' + inp(b + 'yearly', 'money', 'w110', { label: 'Yearly' }) + '</td>' +
+          '<td class="num" data-l="In retirement /yr">' + inp(b + 'retire', 'optmoney', 'w110', { label: 'In retirement per year', ph: 'same' }) + '</td>' +
+          '<td class="num nw c-cat" data-l="Category">' + sel(b + 'cat', cats.map(function (x) { return [x, x]; }), 'w140', { label: 'Category' }) + ' ' + delBtn('delExp', e.id, 'Delete expense') + '</td></tr>';
       });
     });
-    h += '<div class="tw"><table><thead><tr><th>Expense</th><th>Owner</th><th>Split</th><th class="num">Weekly</th><th class="num">Monthly</th><th class="num">Yearly</th><th class="num">In retirement /yr</th><th class="num">Category · delete</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
-    h += '<div class="sub">"In retirement" blank = same as now; enter 0 for things that stop (e.g. work costs). Shared items show the full bill; the split is ' + esc(pname('dale')) + "'s %.</div>";
+    h += '<div class="tw"><table class="budtab"><thead><tr><th>Expense</th><th>Owner</th><th>Split</th><th class="num">Weekly</th><th class="num">Monthly</th><th class="num">Yearly</th><th class="num">In retirement /yr</th><th class="num">Category · delete</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    h += '<div class="sub">"In retirement" blank = same as now; enter 0 for things that stop (e.g. work costs). <b>Shared items: enter the full bill</b> in weekly, monthly or yearly – the split (' + esc(pname('dale')) + "'s %) divides it, and each person's share shows under the split.</div>";
     // one-offs
     var fyOpts = []; for (var fy = C.base.startFY; fy < C.base.startFY + 30; fy++) fyOpts.push([String(fy), RPE.fyLabel(fy)]);
     var oo = (p.oneOffs || []).filter(function (o) { return S.view === 'household' || RPE.shareOf(o.owner, o.splitPct == null ? 50 : o.splitPct, S.view) > 0; }).map(function (o) {
